@@ -1,5 +1,7 @@
 # Term Project 최종 보고서
 
+> 이 폴더의 기존 `build_report.py`, `report-meta.json`, 아래 19쪽 보고서 설명은 초급프로젝트 제출 기록입니다. 웹서비스설계는 `docs/report.md`, `docs/report.pdf`, `build_webservice_report.py`를 사용합니다. 이전 SHA·영상·배포 검증 결과를 이번 변경의 완료 근거로 사용하지 않습니다.
+
 제출용 산출물은 `output/pdf/TripPups_Term_Project_Report_Final.pdf`와 같은 이름의 독립 HTML이다. 현재 19쪽이며 로고·글꼴·화면 이미지를 HTML 안에 포함한다. 기존 Draft 파일은 이전 초안이므로 제출에는 Final 파일을 사용한다.
 
 ## 수정할 제출 정보

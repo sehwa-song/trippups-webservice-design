@@ -10,7 +10,7 @@ if (!['restore', 'deny-writes', 'remote-edit'].includes(command)) throw new Erro
 const original = await readFile(new URL('../../../firebase/firestore.rules', import.meta.url), 'utf8')
 let rules = original
 if (command === 'deny-writes') {
-  rules = rules.replace('allow create: if owner(uid) && request.resource.data.createdAt == request.time && validTripMetadata(request.resource.data, uid, tripId);', 'allow create: if false;')
+  rules = rules.replace(/allow create: if owner\(uid\) && newCreateRequest\(uid, tripId, 'trip'\)[\s\S]*?;/, 'allow create: if false;')
     .replace('allow update: if owner(uid) && request.resource.data.createdAt == resource.data.createdAt && validTripMetadata(request.resource.data, uid, tripId);', 'allow update: if false;')
   if (rules === original) throw new Error('Trip rule replacement failed')
 }

@@ -49,3 +49,4 @@
   .mates-filters label { min-width: 0; flex-basis: calc(50% - .75rem); }
   .mates-filters .mates-search { flex-basis: 100%; }
 }
+.mate-inputs { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 1rem; }

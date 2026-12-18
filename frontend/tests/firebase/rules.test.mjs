@@ -54,7 +54,12 @@ test('Trips: owner CRUD/list succeeds; guest and another account are denied with
     await assertFails(deleteDoc(doc(client, 'users/alice/trips/one')))
   }
   assert.equal((await getDoc(doc(alice, 'users/alice/trips/one'))).data().title, '본인 수정')
-  await assertSucceeds(deleteDoc(doc(alice, 'users/alice/trips/one')))
+  await assertFails(deleteDoc(doc(alice, 'users/alice/trips/one')))
+  assert.equal((await getDoc(doc(alice, 'users/alice/trips/one/days/0'))).exists(), true)
+  const deletion = writeBatch(alice)
+  deletion.delete(doc(alice, 'users/alice/trips/one/days/0'))
+  deletion.delete(doc(alice, 'users/alice/trips/one'))
+  await assertSucceeds(deletion.commit())
   assert.equal((await getDoc(doc(alice, 'users/alice/trips/one'))).exists(), false)
 })
 
@@ -144,6 +149,7 @@ test('Denied batch is atomic and leaves the original owner data unchanged', asyn
   batch.update(doc(bob, 'users/alice/trips/one'), { title: '공격', updatedAt: serverTimestamp() })
   await assertFails(batch.commit())
   assert.equal((await getDoc(doc(bob, 'users/bob/trips/own'))).exists(), false)
+  assert.equal((await getDoc(doc(bob, 'users/bob/createRequests/own'))).exists(), false)
   assert.equal((await getDoc(doc(alice, 'users/alice/trips/one'))).data().title, '권한 검증 여행')
 })
 
@@ -170,4 +176,22 @@ test('The maximum seven-day trip with four festivals each day stays within Rules
     await assertSucceeds(putTrip(alice, `users/alice/trips/festivals-${count}`, trip({ days: [{ visits: days[0].visits.slice(0, count) }] })))
   }
   await assertSucceeds(putTrip(alice, 'users/alice/trips/max-festivals', trip({ endDate: '2026-12-19', days })))
+})
+
+test('Create receipts are owner-only, immutable, paired with creation and prevent replay after deletion', async () => {
+  const ref = doc(alice, 'users/alice/createRequests/request')
+  const receipt = { kind: 'trip', fingerprint: '0'.repeat(64), createdAt: serverTimestamp() }
+  await assertFails(setDoc(ref, receipt))
+  await putTrip(alice, 'users/alice/trips/request', trip())
+  await assertFails(getDoc(doc(bob, ref.path)))
+  await assertFails(getDoc(doc(guest, ref.path)))
+  await assertFails(updateDoc(ref, { fingerprint: '1'.repeat(64) }))
+  await assertFails(deleteDoc(ref))
+  const remove = writeBatch(alice)
+  remove.delete(doc(alice, 'users/alice/trips/request'))
+  remove.delete(doc(alice, 'users/alice/trips/request/days/0'))
+  await assertSucceeds(remove.commit())
+  await assertFails(putTrip(alice, 'users/alice/trips/request', trip()))
+  assert.equal((await getDoc(doc(alice, 'users/alice/trips/request'))).exists(), false)
+  assert.equal((await getDoc(ref)).exists(), true)
 })

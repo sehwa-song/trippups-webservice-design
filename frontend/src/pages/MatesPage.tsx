@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { newCreateRequestId } from '../features/travel/createRequest'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../features/auth/AuthProvider'
 import { useProfile } from '../features/profile/ProfileProvider'
@@ -23,7 +24,8 @@ export default function MatesPage() {
   const [attempt, setAttempt] = useState(0)
   const [filters, setFilters] = useState(emptyMateFilters)
   const [mine, setMine] = useState(false)
-  const [editor, setEditor] = useState<{ uid: string; previous: MatePost | null; draft: MateDraft; email: string } | null>(null)
+  const [editor, setEditor] = useState<{ uid: string; previous: MatePost | null; draft: MateDraft; email: string; requestId?: string } | null>(null)
+  const inFlight = useRef(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -43,24 +45,25 @@ export default function MatesPage() {
   const updateDraft = (value: Partial<MateDraft>) => setEditor(current => current ? { ...current, draft: { ...current.draft, ...value } } : null)
 
   async function perform(action: () => Promise<void>, success = '') {
-    if (busy) return
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true); setError(''); setMessage('')
     try { await action(); setMessage(success) }
     catch (value) { setError(value instanceof Error && !('code' in value) ? value.message : '요청을 완료하지 못했습니다. 연결과 로그인 상태를 확인하고 다시 시도해 주세요.') }
-    finally { setBusy(false) }
+    finally { inFlight.current = false; setBusy(false) }
   }
 
   function openNew() {
     if (!user) return
     setError(''); setMessage('')
-    setEditor({ uid: user.uid, previous: null, draft: { ...newDraft(), displayName: profile?.displayName || user.displayName || '', interests: profile?.travelInterests ?? [] }, email: '' })
+    setEditor({ uid: user.uid, previous: null, requestId: newCreateRequestId(), draft: { ...newDraft(), displayName: profile?.displayName || user.displayName || '', interests: profile?.travelInterests ?? [] }, email: '' })
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (!user || !activeEditor) return
     await perform(async () => {
-      await saveMatePost(user.uid, activeEditor.draft, activeEditor.email, activeEditor.previous)
+      await saveMatePost(user.uid, activeEditor.draft, activeEditor.email, activeEditor.previous, activeEditor.requestId)
       setEditor(null)
     }, activeEditor.previous ? '모집글을 수정했습니다.' : '모집글을 등록했습니다.')
   }
@@ -74,6 +77,7 @@ export default function MatesPage() {
 
     {activeEditor && <form className="mate-editor travel-auth-form" onSubmit={submit} aria-labelledby="mate-editor-title">
       <div className="mates-row"><h2 id="mate-editor-title">{activeEditor.previous ? '모집글 수정' : '새로운 여행의 시작'}</h2><button className="travel-button" type="button" disabled={busy} onClick={() => setEditor(null)}>취소</button></div>
+      <fieldset disabled={busy} className="mate-inputs">
       <div className="mates-form-grid">
         <label>모집 제목<input required maxLength={80} value={activeEditor.draft.title} onChange={e => updateDraft({ title: e.target.value })} placeholder="제주 바다를 함께 걸을 메이트를 찾아요" /></label>
         <label>공개 닉네임<input required maxLength={60} value={activeEditor.draft.displayName} onChange={e => updateDraft({ displayName: e.target.value })} /></label>
@@ -85,6 +89,7 @@ export default function MatesPage() {
       <fieldset className="mates-interests"><legend>함께 즐기고 싶은 것</legend><div className="travel-category-options">{categoryOptions.map(value => <TravelCheckbox key={value} checked={activeEditor.draft.interests.includes(value)} onChange={() => updateDraft({ interests: activeEditor.draft.interests.includes(value) ? activeEditor.draft.interests.filter(item => item !== value) : [...activeEditor.draft.interests, value] })}>{travelCategories[value]}</TravelCheckbox>)}</div></fieldset>
       <label>여행 소개<textarea required maxLength={1000} rows={4} value={activeEditor.draft.description} onChange={e => updateDraft({ description: e.target.value })} placeholder="어떤 여행을 함께하고 싶은지 알려주세요. 여행 기간은 최대 30일입니다." /></label>
       <label>연락받을 이메일<input type="email" required maxLength={254} value={activeEditor.email} onChange={e => setEditor(current => current ? { ...current, email: e.target.value } : null)} /></label>
+      </fieldset>
       <p className="mate-privacy">모집 정보와 닉네임은 공개됩니다. 이메일은 모집 중인 글에서 로그인한 회원에게만 표시됩니다. 마감 후에는 작성자만 확인할 수 있습니다.</p>
       <button className="travel-button travel-button-primary" type="submit" disabled={busy}>{busy ? '저장하는 중…' : activeEditor.previous ? '수정 저장' : '모집글 등록'}</button>
     </form>}
@@ -118,8 +123,9 @@ export default function MatesPage() {
           <div className="mate-author"><span aria-hidden="true">{post.displayName.slice(0, 1)}</span><strong>{post.displayName}</strong></div>
           <div className="mate-actions">
             {email ? <a className="travel-button travel-button-primary" href={`mailto:${encodeURIComponent(email)}`}>{email}</a> : !user ? <Link className="travel-button" to="/login" state={{ returnTo: '/mates' }}>로그인 후 연락처 보기</Link> : (open || own) && <button className="travel-button" disabled={busy} onClick={() => void perform(async () => { const value = await readMateContact(post.id); setContacts(current => ({ ...current, [key]: value })) })}>연락처 보기</button>}
-            {own && <><button className="travel-button" disabled={busy} onClick={() => void perform(async () => { const email = await readMateContact(post.id); setEditor({ uid: user.uid, previous: post, draft: { ...post }, email }); window.scrollTo({ top: 0, behavior: 'smooth' }) })}>수정</button><button className="travel-button" disabled={busy} onClick={() => void perform(async () => { await changeMateStatus(user.uid, post) }, post.status === 'open' ? '모집을 마감했습니다.' : '모집을 다시 열었습니다.')}>{post.status === 'open' ? '마감' : '다시 모집'}</button><button className="travel-button" disabled={busy} onClick={() => setConfirmId(post.id)}>삭제</button></>}
+            {own && <><button className="travel-button" disabled={busy || !open} onClick={() => void perform(async () => { const email = await readMateContact(post.id); setEditor({ uid: user.uid, previous: post, draft: { ...post }, email }); window.scrollTo({ top: 0, behavior: 'smooth' }) })}>수정</button><button className="travel-button" disabled={busy || post.endDate < todayInKorea()} onClick={() => void perform(async () => { await changeMateStatus(user.uid, post) }, post.status === 'open' ? '모집을 마감했습니다.' : '모집을 다시 열었습니다.')}>{post.status === 'open' ? '마감' : '다시 모집'}</button><button className="travel-button" disabled={busy} onClick={() => setConfirmId(post.id)}>삭제</button></>}
           </div>
+          {own && !open && <p className="mate-privacy">{post.endDate < todayInKorea() ? '여행 기간이 종료되어 변경할 수 없습니다. 새 모집글을 작성해 주세요.' : '마감한 글은 다시 모집한 뒤 수정할 수 있습니다.'}</p>}
           {own && confirmId === post.id && <div className="mate-confirm"><p>이 모집글과 연락처를 삭제할까요?</p><button className="travel-button" disabled={busy} onClick={() => void perform(async () => { await changeMateStatus(user.uid, post, true); setConfirmId('') }, '모집글을 삭제했습니다.')}>삭제 확인</button><button className="travel-button" onClick={() => setConfirmId('')}>취소</button></div>}
         </article>
       })}</div> : <div className="mates-empty"><span aria-hidden="true">↗</span><h2>{mine && user ? '아직 등록한 모집글이 없어요.' : '다음 여행의 첫 메이트가 되어주세요.'}</h2><p>검색 조건을 바꾸거나 새로운 여행을 제안해 보세요.</p></div>}

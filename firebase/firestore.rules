@@ -6,6 +6,29 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
+    function newCreateRequest(uid, id, kind) {
+      return !exists(/databases/$(database)/documents/users/$(uid)/createRequests/$(id))
+        && getAfter(/databases/$(database)/documents/users/$(uid)/createRequests/$(id)).data.kind == kind
+        && getAfter(/databases/$(database)/documents/users/$(uid)/createRequests/$(id)).data.createdAt == request.time;
+    }
+
+    match /users/{uid}/createRequests/{id} {
+      allow get: if owner(uid);
+      // Immutable receipts prevent an old request from recreating a deleted resource.
+      allow create: if owner(uid) && id.matches('[A-Za-z0-9_-]{1,80}')
+        && request.resource.data.keys().hasAll(['kind', 'fingerprint', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['kind', 'fingerprint', 'createdAt'])
+        && request.resource.data.fingerprint is string && request.resource.data.fingerprint.matches('[0-9a-f]{64}')
+        && request.resource.data.createdAt == request.time
+        && (request.resource.data.kind == 'trip'
+          ? !exists(/databases/$(database)/documents/users/$(uid)/trips/$(id))
+            && getAfter(/databases/$(database)/documents/users/$(uid)/trips/$(id)).data.createdAt == request.time
+          : request.resource.data.kind == 'mate'
+            && !exists(/databases/$(database)/documents/matePosts/$(id))
+            && getAfter(/databases/$(database)/documents/matePosts/$(id)).data.ownerId == uid
+            && getAfter(/databases/$(database)/documents/matePosts/$(id)).data.createdAt == request.time);
+    }
+
     function travelCategories() {
       return ['nature', 'culture', 'food', 'festival', 'activity', 'local'];
     }
@@ -191,9 +214,21 @@ service cloud.firestore {
         && (count < 4 || validVisit(visits[3], region, visitDate));
     }
 
+    function noRemainingDays(uid, tripId) {
+      return !existsAfter(/databases/$(database)/documents/users/$(uid)/trips/$(tripId)/days/0)
+        && !existsAfter(/databases/$(database)/documents/users/$(uid)/trips/$(tripId)/days/1)
+        && !existsAfter(/databases/$(database)/documents/users/$(uid)/trips/$(tripId)/days/2)
+        && !existsAfter(/databases/$(database)/documents/users/$(uid)/trips/$(tripId)/days/3)
+        && !existsAfter(/databases/$(database)/documents/users/$(uid)/trips/$(tripId)/days/4)
+        && !existsAfter(/databases/$(database)/documents/users/$(uid)/trips/$(tripId)/days/5)
+        && !existsAfter(/databases/$(database)/documents/users/$(uid)/trips/$(tripId)/days/6);
+    }
+
     match /users/{uid}/trips/{tripId} {
-      allow get, list, delete: if owner(uid);
-      allow create: if owner(uid) && request.resource.data.createdAt == request.time && validTripMetadata(request.resource.data, uid, tripId);
+      allow get, list: if owner(uid);
+      allow delete: if owner(uid) && noRemainingDays(uid, tripId);
+      allow create: if owner(uid) && newCreateRequest(uid, tripId, 'trip')
+        && request.resource.data.createdAt == request.time && validTripMetadata(request.resource.data, uid, tripId);
       allow update: if owner(uid) && request.resource.data.createdAt == resource.data.createdAt && validTripMetadata(request.resource.data, uid, tripId);
       match /days/{dayId} {
         allow read: if owner(uid) && exists(/databases/$(database)/documents/users/$(uid)/trips/$(tripId));
@@ -221,13 +256,28 @@ service cloud.firestore {
         && value.status in ['open', 'closed'] && value.updatedAt == request.time;
     }
 
+    function mateNotExpired(value) {
+      // A date is stored at UTC midnight; +15h is the end of that Korean calendar day.
+      return request.time < tripTimestamp(value.endDate) + duration.value(15, 'h');
+    }
+
+    function validMateChange(before, after, postId) {
+      return mateNotExpired(before) && mateNotExpired(after)
+        && (before.status == after.status
+          ? before.status == 'open'
+            && getAfter(/databases/$(database)/documents/matePosts/$(postId)/private/contact).data.updatedAt == request.time
+          : after.diff(before).affectedKeys().hasOnly(['status', 'updatedAt']));
+    }
+
     match /matePosts/{postId} {
       allow read: if true;
       allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid
-        && validMate(request.resource.data) && request.resource.data.status == 'open'
+        && validMate(request.resource.data) && mateNotExpired(request.resource.data) && request.resource.data.status == 'open'
+        && newCreateRequest(request.auth.uid, postId, 'mate')
         && request.resource.data.createdAt == request.time
         && getAfter(/databases/$(database)/documents/matePosts/$(postId)/private/contact).data.updatedAt == request.time;
       allow update: if owner(resource.data.ownerId) && validMate(request.resource.data)
+        && validMateChange(resource.data, request.resource.data, postId)
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if owner(resource.data.ownerId)
@@ -241,6 +291,8 @@ service cloud.firestore {
         allow create, update: if contactId == 'contact' && request.auth != null
           && getAfter(/databases/$(database)/documents/matePosts/$(postId)).data.ownerId == request.auth.uid
           && getAfter(/databases/$(database)/documents/matePosts/$(postId)).data.updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/matePosts/$(postId)).data.status == 'open'
+          && mateNotExpired(getAfter(/databases/$(database)/documents/matePosts/$(postId)).data)
           && request.resource.data.keys().hasAll(['email', 'updatedAt'])
           && request.resource.data.keys().hasOnly(['email', 'updatedAt'])
           && request.resource.data.email is string && request.resource.data.email.size() <= 254

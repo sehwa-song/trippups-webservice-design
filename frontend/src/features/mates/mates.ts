@@ -30,6 +30,13 @@ export function isRecruiting(post: Pick<MatePost, 'status' | 'endDate'>, today =
   return post.status === 'open' && post.endDate >= today
 }
 
+export function validateMateAction(post: Pick<MatePost, 'status' | 'endDate'>, action: 'edit' | 'close' | 'reopen', today = todayInKorea()) {
+  if (post.endDate < today) throw new Error('여행 기간이 종료된 모집글은 변경할 수 없습니다. 새 모집글을 작성해 주세요.')
+  if (action === 'reopen' ? post.status !== 'closed' : post.status !== 'open') {
+    throw new Error(action === 'edit' ? '마감한 모집글은 다시 모집한 뒤 수정해 주세요.' : '모집 상태가 변경됐습니다. 목록을 새로 확인해 주세요.')
+  }
+}
+
 export function findMates(posts: MatePost[], filters: MateFilters, interests: TravelCategory[], today = todayInKorea(), ownerId?: string) {
   const query = filters.query.trim().toLocaleLowerCase()
   const score = (post: MatePost) => post.interests.filter(value => interests.includes(value)).length

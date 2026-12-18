@@ -28,13 +28,16 @@ export function choice(id = '1', overrides = {}) {
 
 // 테스트는 화면 검사를 우회해 원시 저장 요청을 보내 Rules 자체를 검증합니다.
 export function putTrip(client, path, value) {
-  return tripBatch(client, path, value).commit()
+  return getDoc(doc(client, path)).then(existing => tripBatch(client, path, value, !existing.exists()).commit())
 }
 
-export function tripBatch(client, path, value) {
+export function tripBatch(client, path, value, create = true) {
   const { days, ...metadata } = value
   const batch = writeBatch(client)
   const ref = doc(client, path)
+  if (create) batch.set(doc(client, `users/${path.split('/')[1]}/createRequests/${ref.id}`), {
+    kind: 'trip', fingerprint: '0'.repeat(64), createdAt: serverTimestamp(),
+  })
   batch.set(ref, { ...metadata, schemaVersion: 2, dayPlaceIds: days.map(day => ({ ids: day.visits.map(visit => visit.place.id) })) })
   days.forEach((day, index) => batch.set(doc(ref, 'days', String(index)), {
     index, visits: day.visits.map(visit => ({ ...visit, place: { ...visit.place,

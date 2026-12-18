@@ -1,9 +1,20 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { findMates as filterMates, emptyMateFilters, isRecruiting, validateContact, validateMateDraft } from '../src/features/mates/mates.ts'
+import { findMates as filterMates, emptyMateFilters, isRecruiting, validateContact, validateMateDraft, validateMateAction } from '../src/features/mates/mates.ts'
 const findMates = (posts, filters, ...args) => filterMates(posts, { ...emptyMateFilters, ...filters }, ...args)
 
 const draft = { title: '제주 바다 산책', displayName: '노을', description: '함께 걸어요.', region: '제주', startDate: '2026-12-14', endDate: '2026-12-16', style: 'relaxed', interests: ['nature'] }
+test('Mate workflow permits editing and closing open posts, reopening closed posts, and rejects expired changes', () => {
+  const open = { status: 'open', endDate: '2026-12-18' }, closed = { ...open, status: 'closed' }
+  validateMateAction(open, 'edit', '2026-12-18')
+  validateMateAction(open, 'close', '2026-12-18')
+  validateMateAction(closed, 'reopen', '2026-12-18')
+  assert.throws(() => validateMateAction(closed, 'edit', '2026-12-18'), /다시 모집/)
+  assert.throws(() => validateMateAction(open, 'reopen', '2026-12-18'), /모집 상태/)
+  for (const status of ['open', 'closed']) for (const action of ['edit', 'close', 'reopen']) {
+    assert.throws(() => validateMateAction({ ...open, status }, action, '2026-12-19'), /기간이 종료/)
+  }
+})
 test('Mate validation rejects invalid dates, long trips, unsupported values and blank/oversized content', () => {
   validateMateDraft(draft)
   for (const change of [{ startDate: '2026-02-30' }, { endDate: '2026-12-13' }, { endDate: '2027-01-13' }, { title: ' ' }, { title: 'a'.repeat(81) }, { region: '해외' }, { style: 'unknown' }, { interests: ['nature', 'nature'] }, { interests: ['bad'] }]) assert.throws(() => validateMateDraft({ ...draft, ...change }))

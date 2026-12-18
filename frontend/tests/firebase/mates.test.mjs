@@ -10,6 +10,7 @@ let env, alice, bob, guest
 const future = { title: '노을 여행', displayName: '여행자', description: '같이 걸어요.', region: '제주', startDate: '2099-12-01', endDate: '2099-12-03', style: 'relaxed', interests: ['nature'] }
 function put(client, id = 'one', extra = {}, email = 'hello@example.test') {
   const batch = writeBatch(client)
+  batch.set(doc(client, `users/alice/createRequests/${id}`), { kind: 'mate', fingerprint: '0'.repeat(64), createdAt: serverTimestamp() })
   batch.set(doc(client, `matePosts/${id}`), { ...future, ownerId: 'alice', status: 'open', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra })
   batch.set(doc(client, `matePosts/${id}/private/contact`), { email, updatedAt: serverTimestamp() })
   return batch.commit()
@@ -31,7 +32,8 @@ test('Mates: public board excludes email; only signed-in members can read an ope
   await updateDoc(doc(alice, 'matePosts/one'), { status: 'closed', updatedAt: serverTimestamp() })
   await assertFails(getDoc(doc(bob, 'matePosts/one/private/contact')))
   await assertSucceeds(getDoc(doc(alice, 'matePosts/one/private/contact')))
-  await assertSucceeds(put(alice, 'expired', { startDate: '2000-01-01', endDate: '2000-01-01' }))
+  await assertSucceeds(put(alice, 'expired'))
+  await env.withSecurityRulesDisabled(context => updateDoc(doc(context.firestore(), 'matePosts/expired'), { startDate: '2000-01-01', endDate: '2000-01-01' }))
   await assertFails(getDoc(doc(bob, 'matePosts/expired/private/contact')))
 })
 test('Mates: blocks foreign writes, spoofed owners, invalid data and orphan contacts', async () => {
@@ -54,4 +56,30 @@ test('Mates: deletion must remove both post and private contact atomically', asy
   const batch = writeBatch(alice); batch.delete(doc(alice, 'matePosts/one/private/contact')); batch.delete(doc(alice, 'matePosts/one'))
   await assertSucceeds(batch.commit())
   assert.equal((await getDoc(doc(guest, 'matePosts/one'))).exists(), false)
+})
+
+test('Mates: server rejects closed edits, bundled reopen-and-edit, expired transitions and expired creation', async () => {
+  await put(alice)
+  const ref = doc(alice, 'matePosts/one')
+  await updateDoc(ref, { status: 'closed', updatedAt: serverTimestamp() })
+  await assertFails(updateDoc(ref, { title: '마감 후 변경', updatedAt: serverTimestamp() }))
+  const edit = writeBatch(alice)
+  edit.update(ref, { status: 'open', title: '재모집과 내용 변경 동시 요청', updatedAt: serverTimestamp() })
+  edit.set(doc(alice, 'matePosts/one/private/contact'), { email: 'new@example.test', updatedAt: serverTimestamp() })
+  await assertFails(edit.commit())
+  assert.equal((await getDoc(ref)).data().status, 'closed')
+  assert.equal((await getDoc(doc(alice, 'matePosts/one/private/contact'))).data().email, 'hello@example.test')
+  await assertSucceeds(updateDoc(ref, { status: 'open', updatedAt: serverTimestamp() }))
+  await env.withSecurityRulesDisabled(context => updateDoc(doc(context.firestore(), 'matePosts/one'), { endDate: '2000-01-01', startDate: '2000-01-01', status: 'closed' }))
+  await assertFails(updateDoc(ref, { status: 'open', updatedAt: serverTimestamp() }))
+  await assertFails(put(alice, 'past', { startDate: '2000-01-01', endDate: '2000-01-01' }))
+  assert.equal((await getDoc(doc(alice, 'users/alice/createRequests/past'))).exists(), false)
+})
+
+test('Mates: a failed contact write rolls back the post and receipt; an unchanged request can then succeed', async () => {
+  await assertFails(put(alice, 'retry', {}, 'invalid'))
+  assert.equal((await getDoc(doc(alice, 'matePosts/retry'))).exists(), false)
+  assert.equal((await getDoc(doc(alice, 'users/alice/createRequests/retry'))).exists(), false)
+  await assertSucceeds(put(alice, 'retry'))
+  assert.equal((await getDoc(doc(alice, 'matePosts/retry'))).exists(), true)
 })

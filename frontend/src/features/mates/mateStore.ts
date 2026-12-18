@@ -1,6 +1,7 @@
-import { collection, doc, getDocFromServer, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, Timestamp, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDocFromServer, limit, onSnapshot, orderBy, query, runTransaction, serverTimestamp, Timestamp } from 'firebase/firestore'
 import { travelDb } from '../travel/firebaseClient'
-import { validateContact, validateMateDraft, type MateDraft, type MatePost } from './mates'
+import { createOnce } from '../travel/createRequest'
+import { validateContact, validateMateDraft, validateMateAction, type MateDraft, type MatePost } from './mates'
 
 function postsCollection() {
   if (!travelDb) throw new Error('모집글 저장소에 연결하지 못했습니다.')
@@ -29,21 +30,21 @@ function fields(draft: MateDraft) {
     region: draft.region, startDate: draft.startDate, endDate: draft.endDate, style: draft.style, interests: [...draft.interests] }
 }
 
-export async function saveMatePost(uid: string, draft: MateDraft, contact: string, previous: MatePost | null) {
+export async function saveMatePost(uid: string, draft: MateDraft, contact: string, previous: MatePost | null, requestId?: string) {
   const data = fields(draft), email = validateContact(contact)
   const collection = postsCollection()
   if (!previous) {
-    const ref = doc(collection)
-    const batch = writeBatch(travelDb!)
-    batch.set(ref, { ...data, ownerId: uid, status: 'open', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
-    batch.set(doc(ref, 'private', 'contact'), { email, updatedAt: serverTimestamp() })
-    await batch.commit()
-    return ref.id
+    return createOnce(uid, requestId, 'mate', JSON.stringify({ ...data, email }), (transaction, ref) => {
+      validateMateAction({ status: 'open', endDate: data.endDate }, 'edit')
+      transaction.set(ref, { ...data, ownerId: uid, status: 'open', createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+      transaction.set(doc(ref, 'private', 'contact'), { email, updatedAt: serverTimestamp() })
+    })
   }
   const ref = doc(collection, previous.id)
   await runTransaction(travelDb!, async transaction => {
     const current = await transaction.get(ref)
     checkVersion(current.data(), uid, previous)
+    validateMateAction(current.data() as MatePost, 'edit')
     transaction.update(ref, { ...data, updatedAt: serverTimestamp() })
     transaction.set(doc(ref, 'private', 'contact'), { email, updatedAt: serverTimestamp() })
   })
@@ -63,7 +64,10 @@ export async function changeMateStatus(uid: string, previous: MatePost, remove =
     if (remove) {
       transaction.delete(doc(ref, 'private', 'contact'))
       transaction.delete(ref)
-    } else transaction.update(ref, { status: previous.status === 'open' ? 'closed' : 'open', updatedAt: serverTimestamp() })
+    } else {
+      validateMateAction(current.data() as MatePost, previous.status === 'open' ? 'close' : 'reopen')
+      transaction.update(ref, { status: previous.status === 'open' ? 'closed' : 'open', updatedAt: serverTimestamp() })
+    }
   })
 }
 

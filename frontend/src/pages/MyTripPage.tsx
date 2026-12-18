@@ -9,6 +9,7 @@ import { tripRegions, tripStyles, type Recommendation, type TripDraft, type Trip
 import { travelPlanning } from '../features/trips/travelPlanningFacade'
 import { validateTripSettings } from '../features/trips/tripDraftBuilder'
 import { deleteTrip, saveTrip, watchTrips, type SavedTrip } from '../features/trips/tripStore'
+import { newCreateRequestId } from '../features/travel/createRequest'
 import TripSchedule from './TripSchedule'
 import './TravelPages.css'
 import './MyTripPage.css'
@@ -48,6 +49,8 @@ function TripWorkspace({ user }: { user: User }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const request = useRef<AbortController | null>(null)
+  const createRequest = useRef<string | undefined>(undefined)
+  const saving = useRef(false)
   const selected = trips?.find(({ id }) => id === selectedId) ?? null
   const draft = edit?.draft ?? (selected && draftOf(selected))
   const personalizedLoading = profileLoading || choicesLoading
@@ -66,6 +69,7 @@ function TripWorkspace({ user }: { user: User }) {
   function openTrip(trip: SavedTrip | null) {
     if (edit && !window.confirm('저장하지 않은 일정 변경을 지울까요?')) return
     setSelectedId(trip?.id)
+    createRequest.current = undefined
     setSettings(trip ? settingsOf(trip) : emptySettings())
     setEdit(undefined)
     setRecommendations([])
@@ -115,35 +119,41 @@ function TripWorkspace({ user }: { user: User }) {
   }
 
   async function persist() {
-    if (!edit || busy) return
+    if (!edit || busy || saving.current) return
     const title = edit.draft.title.trim()
     if (!title || !edit.draft.days.some(({ visits }) => visits.length)) {
       setError('여행 이름과 방문 장소를 한 곳 이상 입력해 주세요.')
       return
     }
+    saving.current = true
     setBusy(true)
     setMessage('')
     setError('')
     try {
-      const id = await saveTrip(user.uid, { ...edit.draft, title }, edit.base)
+      if (!edit.base) createRequest.current ??= newCreateRequestId()
+      const id = await saveTrip(user.uid, { ...edit.draft, title }, edit.base, createRequest.current)
       setSelectedId(id)
       setEdit(undefined)
+      createRequest.current = undefined
       setMessage('여행 일정을 저장했습니다.')
     } catch (failure) {
       setError(saveMessage(failure, '여행 일정을 저장하지 못했습니다. 다시 시도해 주세요.'))
     } finally {
+      saving.current = false
       setBusy(false)
     }
   }
 
   async function remove() {
     const target = edit?.base ?? selected
-    if (!target || busy) return
+    if (!target || busy || saving.current) return
+    saving.current = true
     setBusy(true)
     setMessage('')
     setError('')
     try {
       await deleteTrip(user.uid, target)
+      createRequest.current = undefined
       setSelectedId(undefined)
       setEdit(undefined)
       setSettings(emptySettings())
@@ -153,6 +163,7 @@ function TripWorkspace({ user }: { user: User }) {
     } catch (failure) {
       setError(saveMessage(failure, '여행 일정을 삭제하지 못했습니다. 다시 시도해 주세요.'))
     } finally {
+      saving.current = false
       setBusy(false)
     }
   }

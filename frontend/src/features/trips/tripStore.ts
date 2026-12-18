@@ -1,8 +1,9 @@
-import { collection, doc, getDocsFromServer, onSnapshot, orderBy, query, runTransaction, serverTimestamp, writeBatch, Timestamp,
+import { collection, doc, getDocsFromServer, onSnapshot, orderBy, query, runTransaction, serverTimestamp, Timestamp,
   type DocumentData, type DocumentReference } from 'firebase/firestore'
 import { travelDb } from '../travel/firebaseClient'
 import type { TripDraft } from './plans'
 import { validateTripDraft } from './tripDraftBuilder'
+import { createOnce } from '../travel/createRequest'
 
 export type SavedTrip = TripDraft & { id: string; createdAt: Timestamp; updatedAt: Timestamp }
 
@@ -77,16 +78,13 @@ function writeTrip(writer: TripWriter, reference: DocumentReference, draft: Trip
   for (let index = days.length; index < 7; index++) writer.delete(doc(reference, 'days', String(index)))
 }
 
-export async function saveTrip(uid: string, draft: TripDraft, previous: SavedTrip | null) {
+export async function saveTrip(uid: string, draft: TripDraft, previous: SavedTrip | null, requestId?: string) {
   validateTripDraft(draft)
   if (!draft.days.some(({ visits }) => visits.length)) throw new Error('방문 장소를 한 곳 이상 입력해 주세요.')
-  const collection = tripsCollection(uid)
   if (!previous) {
-    const reference = doc(collection)
-    const batch = writeBatch(travelDb!)
-    writeTrip(batch, reference, draft, serverTimestamp())
-    await batch.commit()
-    return reference.id
+    const { title, region, startDate, endDate, budget, style, days } = draft
+    return createOnce(uid, requestId, 'trip', JSON.stringify({ title, region, startDate, endDate, budget, style, days }),
+      (transaction, reference) => writeTrip(transaction, reference, draft, serverTimestamp()))
   }
   await editSavedTrip(uid, previous, draft)
   return previous.id
