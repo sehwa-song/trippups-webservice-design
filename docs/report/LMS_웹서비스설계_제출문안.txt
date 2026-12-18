@@ -7,14 +7,16 @@ GitHub: https://github.com/sehwa-song/trippups-webservice-design
 구현 CI: https://github.com/sehwa-song/trippups-webservice-design/actions/runs/50258758273
 확인 결과: frontend·backend·firebase·deployment 4개 작업 성공. JCloud 실제 배포와는 별도.
 최종 제출 SHA: [이번 보고서 보완까지 커밋·push한 뒤 실제 SHA 기입]
-JCloud: http://s.jedutools.io:23133/mates
-운영 반영: [새 웹 빌드·Firebase Rules 배포 및 외부 검증 후 기입]
-기존 주소는 이전 배포 주소입니다. 별도 서비스로 분리하면 실제 새 주소로 교체합니다.
+웹서비스설계 JCloud: http://s.jedutools.io:53133/mates
+보존 중인 이전 과목 주소: http://s.jedutools.io:23133/mates (이번 과목 제출 주소 아님)
+운영 반영: 새 JCloud 53133 → VM 8080 + 별도 Firebase trippups-webservice-202346113 배포 완료. 외부 이메일 로그인·모집글 CRUD·상태전이·새로고침 유지·A/B 권한·지도 확인.
+별도 서비스 분리를 선택했습니다. 기존 23133 포트는 변경하지 않고 새 외부 주소를 사용합니다.
 
 테스트 계정 A: [운영 이메일] / [운영 비밀번호]
 테스트 계정 B: [운영 이메일] / [운영 비밀번호]
 본인 글 관리와 타인 글 제한을 구분합니다. 별도 관리자 역할은 없습니다.
 README의 demo 계정은 로컬 Emulator 전용이므로 이곳에 대신 적지 않습니다.
+새 운영 A/B 계정의 실제 비밀번호는 Git 제외 파일 tmp/isolated/LMS_운영_테스트계정.txt에서 확인해 LMS에만 입력합니다.
 
 사용 순서: A 로그인 → 모집글 등록 → 수정 → 마감 → 재모집 → 새로고침 확인 → B로 로그인해 타인 관리 제한 확인 → A로 글 삭제.
 추가: 내 여행의 일정 저장·수정·삭제·새로고침 확인.

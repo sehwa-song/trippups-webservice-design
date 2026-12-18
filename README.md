@@ -3,8 +3,9 @@
 국내 여행지 탐색·개인 일정 관리·여행 메이트 모집 서비스입니다. 핵심 업무 흐름은 **로그인 → 모집글 등록 → 본인 글 수정 → 마감 → 재모집 또는 삭제**입니다. 서버는 작성자·모집 상태·여행 기간에 따라 변경과 연락처 조회를 제한합니다.
 
 - 저장소: https://github.com/sehwa-song/trippups-webservice-design
-- 기존 JCloud 주소: http://s.jedutools.io:23133/mates
-- 이번 변경은 **운영 미배포**입니다. 신규 웹 빌드와 Firebase Rules를 함께 반영해야 합니다.
+- 보존 중인 이전 과목 주소: http://s.jedutools.io:23133/mates
+- 웹서비스설계 제출 주소: **http://s.jedutools.io:53133/mates**. 별도 컨테이너·Firebase로 분리 배포하고 외부 로그인·모집글 CRUD·상태전이·A/B 권한·지도를 확인했습니다.
+- [분리 배포 기록·실행 명령·남은 작업](docs/deployment/webservice.md)
 - [ERD·상태전이·업무 규칙·테스트](docs/webservice-design.md) / [이번 과목 보고서](docs/report.md) / [보고서 PDF](docs/report.pdf)
 - 이전 과목의 `output/pdf/TripPups_Term_Project_Report_Final.pdf`는 이번 제출용 보고서가 아닙니다.
 
@@ -82,13 +83,13 @@ Firebase 명령은 로컬 Auth·Firestore Emulator를 시작하고 종료합니�
 
 ## 이번 변경 배포
 
-이번 버전은 신규 등록 시 요청 기록을 함께 쓰므로 **프런트와 `firebase/firestore.rules`를 함께 배포**합니다. 기존 자료는 유지됩니다.
+사용자가 이전 과목 서비스 보존을 선택했습니다. **기존 trippups에 덮어쓰지 않고** 새 폴더 `/home/ubuntu/trippups-webservice`, Compose 프로젝트 `trippups-webservice`, Firebase 프로젝트 `trippups-webservice-202346113`에 배포합니다. [상세 분리 배포 기록](docs/deployment/webservice.md)을 우선합니다.
 
 1. 테스트 통과 후 루트에서 `python deploy/package_release.py`로 소스 패키지를 만듭니다.
-2. JCloud 새 릴리스에 기존 환경 파일·서비스 계정을 준비합니다.
-3. 짧은 점검 시간에 쓰기를 중단하고 기존 운영 Rules를 보관합니다. `firebase`에서 `firebase deploy --only firestore:rules --project trippups`로 새 Rules를 적용합니다.
-4. 새 릴리스에서 `python3 deploy/check_env.py`, `bash deploy/up.sh`로 빌드·실행합니다. 정상화 후 쓰기를 재개합니다.
-5. `python deploy/smoke.py http://s.jedutools.io:23133` 및 외부 브라우저에서 A/B 로그인·등록·마감·재모집·새로고침·삭제를 확인합니다.
+2. **새 서비스 폴더**의 릴리스에 새 Firebase 환경·서비스 계정을 준비하고 `deploy/.env.webservice.example`을 `.env.deploy`로 복사합니다.
+3. `firebase`에서 `firebase deploy --only firestore:rules --project trippups-webservice-202346113`로 새 프로젝트에만 Rules를 적용합니다.
+4. 새 릴리스에서 `python3 deploy/check_env.py --profile webservice`, `sudo bash deploy/up_webservice.sh`로 빌드·실행합니다. 기존 80 포트 대신 8080을 사용합니다.
+5. JCloud에 할당된 외부 53133 → VM 8080 연결을 사용합니다. `python3 deploy/smoke.py http://s.jedutools.io:53133`으로 검사하고 새 주소에서 A/B 업무 흐름을 확인합니다. 기존 23133은 이전 과목 서비스입니다.
 
 롤백 시 웹 이미지와 Rules를 함께 이전 버전으로 복원합니다. [서버 구성·이전 배포 기록](docs/deployment/jcloud.md)을 참고하세요. Git push만으로 운영에 반영되지 않습니다.
 

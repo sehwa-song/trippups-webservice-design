@@ -1,5 +1,7 @@
 # Firebase 인증·저장
 
+> 분리 배포 추가 기록: 웹서비스설계는 새 `trippups-webservice-202346113`에 Auth·Firestore·Rules를 적용했습니다. 기존 `trippups`에는 이번 Rules를 적용하지 않았습니다. 새 공개 주소 `http://s.jedutools.io:53133`에서 로그인·모집글 CRUD·상태전이·A/B 권한 검증을 완료했습니다. 자세한 현재 상태는 `docs/deployment/webservice.md`를 기준으로 합니다. 아래 날짜별 미반영 설명은 당시 상태입니다.
+
 > 웹서비스설계(2026-12-18): 요청 기록과 모집 상태 규칙을 추가했습니다. 이번 버전은 운영 미배포이며 프런트와 Rules를 함께 반영해야 합니다. 로컬 A/B 계정·초기 데이터·실행 명령은 루트 README, 최신 설계·검증은 `docs/webservice-design.md`를 기준으로 합니다.
 
 Firebase Authentication에서 이메일/비밀번호와 Google 로그인을 활성화하고, Google 제공업체 설정에 프로젝트 지원 이메일을 지정합니다. Authentication의 승인된 도메인에 로컬 및 배포 도메인을 등록합니다. Firebase 콘솔에서 가져온 웹 앱 설정을 `frontend/.env.local`에 추가합니다. 항목은 [환경 변수 예제](./.env.example)를 참고합니다. [Firebase Google 로그인](https://firebase.google.com/docs/auth/web/google-signin)

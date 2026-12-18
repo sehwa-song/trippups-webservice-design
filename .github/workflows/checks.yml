@@ -82,6 +82,8 @@ jobs:
           mkdir -p tmp/ci
           printf '{}\n' > tmp/ci/firebase-admin.json
           printf 'FIREBASE_PROJECT_ID=demo-deployment\n' > backend/.env
+      - name: Verify deployment isolation guards
+        run: python3 -m unittest discover -s deploy -p test_check_env.py -v
       - name: Build production containers
         run: docker compose -p trippups-ci build
       - name: Start production containers

@@ -1,5 +1,7 @@
 # JCloud 배포
 
+> 사용자가 이전 과목 서비스 보존을 선택해 웹서비스설계는 별도로 배포했습니다. 새 공개 주소는 `http://s.jedutools.io:53133`이며 VM 8080에 연결됩니다. 외부 로그인·모집글 CRUD·상태전이·A/B 권한·지도를 확인했습니다. **현재 배포·운영 명령은 [분리 배포 기록](./webservice.md)을 우선**하고, 아래 기존 trippups·80·23133·Firebase trippups 기록은 보존 대상 이전 서비스로 구분합니다.
+
 ## 2026-12-18 웹서비스설계 변경: 운영 미반영
 
 배포 대상 구현 커밋은 `0951f62ca558de9bc976c0e2e4c6f1443d383b51`이다. [해당 GitHub Actions](https://github.com/sehwa-song/trippups-webservice-design/actions/runs/50258758273)는 4개 job 모두 성공했으며 deployment job은 GitHub 러너에서 Docker 빌드·기동·스모크 검사만 수행한다. SSH 접속이나 JCloud 자동 배포 단계는 없다.

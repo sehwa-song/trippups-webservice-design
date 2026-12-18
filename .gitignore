@@ -29,6 +29,7 @@ backend/.env
 # 운영 서비스 계정 파일
 /deploy/secrets/
 !.env.deploy.example
+!deploy/.env.webservice.example
 
 # 시연 영상은 별도 링크로 제출하며 저장소에는 올리지 않음
 /output/video/

@@ -1,5 +1,7 @@
 # 웹서비스설계 구현·검증 기록
 
+분리 배포 추가 기록: 새 JCloud 서비스는 별도 Compose·VM 8080 포트와 Firebase `trippups-webservice-202346113`로 배포했습니다. 공개 주소 `http://s.jedutools.io:53133`에서 로그인·모집글 CRUD·마감·새로고침·재모집·A/B 권한·지도를 확인했습니다. 현재 운영 명령·검증 범위는 [분리 배포 기록](deployment/webservice.md)을 따릅니다.
+
 구현 기준: `0951f62ca558de9bc976c0e2e4c6f1443d383b51` (2026-12-18 17:39:19 한국 시간). [동일 커밋 CI](https://github.com/sehwa-song/trippups-webservice-design/actions/runs/50258758273)의 frontend·backend·firebase·deployment 4개 작업 성공을 확인했다. 이후 보고서 보완 커밋과 구분하며 JCloud 실제 배포 완료를 뜻하지 않는다.
 
 2026-12-18. 여행자의 국내 여행 준비와 동행 모집을 돕는다. 핵심 업무는 모집글의 등록·수정·마감·재모집·삭제와 상태에 따른 연락처 공개다. 채팅·참여 승인·결제·관리자 화면은 범위 밖이다. 권한은 비로그인·본인·다른 로그인 사용자로 구분한다.
