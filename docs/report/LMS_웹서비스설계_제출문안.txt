@@ -2,9 +2,14 @@
 성명: 송세화 / 학번: 202346113 / 개인 프로젝트
 
 GitHub: https://github.com/sehwa-song/trippups-webservice-design
-제출 SHA: [최종 커밋·push 후 실제 SHA 기입]
+구현 기준 SHA: 0951f62ca558de9bc976c0e2e4c6f1443d383b51
+구현 커밋: 웹서비스설계 업무 규칙과 중복 요청 처리 보완
+구현 CI: https://github.com/sehwa-song/trippups-webservice-design/actions/runs/50258758273
+확인 결과: frontend·backend·firebase·deployment 4개 작업 성공. JCloud 실제 배포와는 별도.
+최종 제출 SHA: [이번 보고서 보완까지 커밋·push한 뒤 실제 SHA 기입]
 JCloud: http://s.jedutools.io:23133/mates
 운영 반영: [새 웹 빌드·Firebase Rules 배포 및 외부 검증 후 기입]
+기존 주소는 이전 배포 주소입니다. 별도 서비스로 분리하면 실제 새 주소로 교체합니다.
 
 테스트 계정 A: [운영 이메일] / [운영 비밀번호]
 테스트 계정 B: [운영 이메일] / [운영 비밀번호]
